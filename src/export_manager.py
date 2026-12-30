@@ -272,3 +272,98 @@ def dataframe_preview_copy(df: pd.DataFrame, max_rows: Optional[int] = None) -> 
     for col in view.columns:
         view[col] = view[col].map(lambda v: "" if v is None else str(v))
     return view
+
+
+def multi_paper_tables_to_excel_bytes(
+    paper_tables: list[tuple[dict, ExtractedTable]],
+) -> bytes:
+    """Export all tables from multiple papers into one Excel workbook.
+
+    Each worksheet is meaningfully named with its source paper prefix and table ID.
+    """
+    wb = Workbook()
+    used_names: set[str] = set()
+
+    # Summary index sheet
+    summary_ws = wb.active
+    summary_ws.title = sanitize_excel_sheet_name("All_Papers_Index", used_names)
+    headers = [
+        "Paper Title",
+        "Filename",
+        "Table ID",
+        "Page(s)",
+        "Caption",
+        "Rows",
+        "Cols",
+        "Method",
+        "Validation Status",
+    ]
+    navy_fill = PatternFill(start_color="0F2942", end_color="0F2942", fill_type="solid")
+    for c_idx, h in enumerate(headers, start=1):
+        cell = summary_ws.cell(row=1, column=c_idx, value=h)
+        cell.font = Font(name="Calibri", size=10.5, bold=True, color="FFFFFF")
+        cell.fill = navy_fill
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    for r_idx, (paper, tbl) in enumerate(paper_tables, start=2):
+        vals = [
+            paper.get("title") or paper.get("filename", ""),
+            paper.get("filename", ""),
+            tbl.table_id,
+            tbl.page_label,
+            tbl.caption or "(Not detected)",
+            str(tbl.row_count),
+            str(tbl.col_count),
+            tbl.extraction_method,
+            tbl.validation_status,
+        ]
+        for c_idx, v in enumerate(vals, start=1):
+            summary_ws.cell(row=r_idx, column=c_idx, value=v)
+
+    for paper, tbl in paper_tables:
+        stem = sanitize_filename(str(paper.get("filename", "paper")).rsplit(".", 1)[0], max_length=14)
+        ws_label = f"{stem}_{tbl.table_id}"
+        ws = wb.create_sheet()
+        ws.title = sanitize_excel_sheet_name(ws_label, used_names)
+        _style_worksheet_for_table(ws, tbl)
+
+    output = io.BytesIO()
+    wb.save(output)
+    return output.getvalue()
+
+
+def multi_paper_tables_to_csv_zip_bytes(
+    paper_tables: list[tuple[dict, ExtractedTable]],
+) -> bytes:
+    """Package all extracted tables from multiple papers as individual CSVs inside a ZIP."""
+    output = io.BytesIO()
+    used_filenames: set[str] = set()
+    with zipfile.ZipFile(output, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        index_rows = []
+        for idx, (paper, tbl) in enumerate(paper_tables, start=1):
+            stem = sanitize_filename(str(paper.get("filename", "paper")).rsplit(".", 1)[0], max_length=25)
+            base = f"{idx:02d}_{stem}_{sanitize_filename(tbl.table_id)}_p{tbl.primary_page}"
+            fname = f"{base}.csv"
+            counter = 2
+            while fname.lower() in used_filenames:
+                fname = f"{base}_{counter}.csv"
+                counter += 1
+            used_filenames.add(fname.lower())
+            zf.writestr(fname, table_to_csv_bytes(tbl))
+            index_rows.append(
+                {
+                    "CSV File": fname,
+                    "Paper Title": paper.get("title", ""),
+                    "Source PDF": paper.get("filename", ""),
+                    "Table ID": tbl.table_id,
+                    "Page(s)": tbl.page_label,
+                    "Caption": tbl.caption,
+                    "Method": tbl.extraction_method,
+                    "Validation Status": tbl.validation_status,
+                }
+            )
+        if index_rows:
+            buf = io.StringIO()
+            pd.DataFrame(index_rows).to_csv(buf, index=False, lineterminator="\n")
+            zf.writestr("00_all_papers_index.csv", buf.getvalue().encode("utf-8-sig"))
+    return output.getvalue()

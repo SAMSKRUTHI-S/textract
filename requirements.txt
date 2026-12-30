@@ -1,11 +1,11 @@
-# ResearchTable AI v1.0 - Python Dependencies (Windows & Python 3.10-3.13 compatible)
+# ResearchTable AI v2.0 - Python Dependencies (Windows & Python 3.10-3.13 compatible)
 # Install inside a virtual environment:
 #   pip install -r requirements.txt
 
 # Frontend UI
 streamlit>=1.36.0,<2.0.0
 
-# PDF Processing & Hybrid Table Extraction
+# PDF Processing & Hybrid Table Extraction (V1 Preserved)
 pymupdf>=1.24.0,<3.0.0
 pdfplumber>=0.11.0,<1.0.0
 camelot-py>=1.0.0,<3.0.0
@@ -16,11 +16,15 @@ pytesseract>=0.3.10,<1.0.0
 opencv-python-headless>=4.9.0,<6.0.0
 pillow>=10.3.0,<14.0.0
 
+# NLP, TF-IDF & TextRank Summarization (V2 Offline, Zero API Keys)
+scikit-learn>=1.4.0,<2.0.0
+networkx>=3.2.0,<4.0.0
+
 # Structured Data & Exports
 pandas>=2.2.0,<4.0.0
 numpy>=1.26.0,<3.0.0
 openpyxl>=3.1.2,<4.0.0
 
-# Testing & Sample PDF Generation
+# Testing & Sample PDF Generation / Summary PDF Export
 pytest>=8.0.0,<10.0.0
 reportlab>=4.1.0,<6.0.0

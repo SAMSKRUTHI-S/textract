@@ -27,6 +27,9 @@ htmlcov/
 output/*
 !output/.gitkeep
 
+# Local SQLite DB & uploaded PDFs
+data/
+
 # Temporary files
 *.tmp
 *.temp
